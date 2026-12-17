@@ -1,5 +1,5 @@
 # Wave Spam Booster
 
-Configurable accelerated Wave input cycling for Geometry Dash 2.2091.
+Manual Wave input timing assistance for Geometry Dash 2.2091 and Geode 6.1.0.
 
-Hold the normal Jump input while in Wave form to activate the selected cycling rate. Release the touch to return to normal input. The feature is disabled by default.
+The mod forwards only physical Jump press/release edges. It does not generate extra taps or change Wave direction. All timing assistance is disabled by default.

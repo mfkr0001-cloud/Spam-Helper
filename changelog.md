@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.0
-- Initial Android ARM64 release source.
-- Added enable/disable setting.
-- Added 1.0x–5.0x multiplier in 0.5x steps.
-- Automation is limited to Wave form and physical touch hold.
-- Added reset handling and restoration of held input when automation stops.
+## 1.1.0
+- Removed synthetic tap-burst generation.
+- Added physical input timing queue with ordered press/release handling.
+- Added Spam Multiplier, Input Precision, Release Control, Wave Assist, Easy/Balanced/Advanced profiles, Input Delay and master enable.
+- Assistance is gated to Wave mode and disabled by default.
+- No autonomous repeat loop and no direction changes.
