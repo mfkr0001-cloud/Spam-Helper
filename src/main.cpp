@@ -3,127 +3,164 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 
 using namespace geode::prelude;
 
 namespace {
-    // True only while this mod is forwarding its own synthetic input.
-    bool g_internalInput = false;
-    constexpr float kPulseInterval = 1.0f / 120.0f;
+    struct PendingInput {
+        bool down;
+        float dueTime;
+    };
+
+    constexpr float kMaxDelaySeconds = 0.100f;
+
+    bool g_forwardingInput = false;
+
+    float clampFinite(float value, float low, float high, float fallback) {
+        if (!std::isfinite(value))
+            return fallback;
+        return std::clamp(value, low, high);
+    }
+
+    float selectedProfileMultiplier() {
+        auto profile = Mod::get()->getSettingValue<std::string>("profile");
+        if (profile == "Easy") return 1.0f;
+        if (profile == "Advanced") return 2.0f;
+        return 1.35f; // Balanced
+    }
 }
 
 class $modify(SpamHelperPlayer, PlayerObject) {
     struct Fields {
-        bool physicalHeld = false;
-        bool buttonDown = false;
-        int extraTapsLeft = 0;
-        float fractionalExtra = 0.0f;
-        int stage = 0; // 0 = wait/release, 1 = wait/press, 2 = final release
-        float timer = 0.0f;
+        std::deque<PendingInput> pending;
+        bool physicalDown = false;
+        bool outputDown = false;
+        float clock = 0.0f;
     };
 
+    float effectiveDelay(bool isRelease) const {
+        auto* mod = Mod::get();
+        if (!mod->getSettingValue<bool>("enabled") ||
+            !mod->getSettingValue<bool>("wave-assist") ||
+            !m_isDart) {
+            return 0.0f;
+        }
+
+        if (isRelease && !mod->getSettingValue<bool>("release-control"))
+            return 0.0f;
+
+        float delayMs = static_cast<float>(mod->getSettingValue<double>("input-delay"));
+        float precision = static_cast<float>(mod->getSettingValue<double>("input-precision"));
+        float multiplier = static_cast<float>(mod->getSettingValue<double>("spam-multiplier"));
+
+        // Profiles provide a stable baseline. The multiplier changes responsiveness,
+        // not the number of generated taps.
+        multiplier *= selectedProfileMultiplier();
+        multiplier = clampFinite(multiplier, 0.5f, 5.0f, 1.0f);
+        precision = clampFinite(precision, 0.0f, 30.0f, 0.0f);
+        delayMs = clampFinite(delayMs, 0.0f, 100.0f, 0.0f);
+
+        const float precisionMs = precision / multiplier;
+        return std::clamp((delayMs + precisionMs) / 1000.0f, 0.0f, kMaxDelaySeconds);
+    }
+
+    void enqueueOrForward(bool down) {
+        const float delay = effectiveDelay(!down);
+        if (delay <= 0.0f) {
+            m_fields->pending.clear();
+            forwardInput(down);
+            return;
+        }
+
+        // Preserve every physical edge and its order. Duplicate states are ignored;
+        // no extra press/release edges are ever manufactured.
+        const bool lastQueuedState = m_fields->pending.empty()
+            ? m_fields->outputDown
+            : m_fields->pending.back().down;
+        if (lastQueuedState == down)
+            return;
+
+        m_fields->pending.push_back({down, m_fields->clock + delay});
+    }
+
+    void forwardInput(bool down) {
+        if (m_fields->outputDown == down)
+            return;
+
+        g_forwardingInput = true;
+        if (down)
+            PlayerObject::pushButton(PlayerButton::Jump);
+        else
+            PlayerObject::releaseButton(PlayerButton::Jump);
+        g_forwardingInput = false;
+
+        m_fields->outputDown = down;
+    }
+
     bool pushButton(PlayerButton button) {
-        const bool result = PlayerObject::pushButton(button);
-        if (button != PlayerButton::Jump || g_internalInput)
-            return result;
+        if (button != PlayerButton::Jump || g_forwardingInput ||
+            !Mod::get()->getSettingValue<bool>("enabled") ||
+            !Mod::get()->getSettingValue<bool>("wave-assist") ||
+            !m_isDart) {
+            return PlayerObject::pushButton(button);
+        }
 
-        m_fields->physicalHeld = true;
-        m_fields->buttonDown = true;
-
-        if (!Mod::get()->getSettingValue<bool>("enabled") || !m_isDart)
-            return result;
-
-        double factor = Mod::get()->getSettingValue<double>("multiplier");
-        if (!std::isfinite(factor)) factor = 1.0;
-        factor = std::clamp(factor, 1.0, 5.0);
-        const float fractional = m_fields->fractionalExtra + static_cast<float>(factor - 1.0);
-        m_fields->extraTapsLeft = std::clamp(static_cast<int>(std::floor(fractional)), 0, 4);
-        m_fields->fractionalExtra = fractional - static_cast<float>(m_fields->extraTapsLeft);
-
-        // Every real player press contributes to the configured average.
-        // Fractional multipliers alternate between adjacent whole tap counts.
-        // No physical press, no burst: there is no independent spam loop.
-        m_fields->stage = m_fields->extraTapsLeft > 0 ? 0 : 0;
-        m_fields->timer = 0.0f;
-        return result;
+        m_fields->physicalDown = true;
+        enqueueOrForward(true);
+        return true;
     }
 
     bool releaseButton(PlayerButton button) {
-        const bool result = PlayerObject::releaseButton(button);
-        if (button == PlayerButton::Jump && !g_internalInput) {
-            m_fields->physicalHeld = false;
-            m_fields->buttonDown = false;
-            // Let a burst already triggered by the user's press finish, then
-            // leave the button released. A release alone never starts a burst.
-            if (m_fields->extraTapsLeft > 0)
-                m_fields->stage = 0;
+        if (button != PlayerButton::Jump || g_forwardingInput ||
+            !Mod::get()->getSettingValue<bool>("enabled") ||
+            !Mod::get()->getSettingValue<bool>("wave-assist") ||
+            !m_isDart) {
+            return PlayerObject::releaseButton(button);
         }
-        return result;
+
+        m_fields->physicalDown = false;
+        enqueueOrForward(false);
+        return true;
     }
 
     void releaseAllButtons() {
         PlayerObject::releaseAllButtons();
-        if (!g_internalInput) {
-            m_fields->physicalHeld = false;
-            m_fields->buttonDown = false;
-            m_fields->extraTapsLeft = 0;
-            m_fields->fractionalExtra = 0.0f;
-            m_fields->stage = 0;
-            m_fields->timer = 0.0f;
+        if (!g_forwardingInput) {
+            m_fields->pending.clear();
+            m_fields->physicalDown = false;
+            m_fields->outputDown = false;
         }
     }
 
     void update(float dt) {
         PlayerObject::update(dt);
+
         if (!std::isfinite(dt) || dt <= 0.0f)
             return;
 
-        if (!Mod::get()->getSettingValue<bool>("enabled") || !m_isDart) {
-            m_fields->extraTapsLeft = 0;
-            m_fields->stage = 0;
-            m_fields->timer = 0.0f;
+        m_fields->clock += dt;
+
+        if (!Mod::get()->getSettingValue<bool>("enabled") ||
+            !Mod::get()->getSettingValue<bool>("wave-assist") ||
+            !m_isDart) {
+            m_fields->pending.clear();
+            // If the assist was disabled while holding, leave the game input
+            // in the same state as the physical input.
+            if (m_fields->outputDown != m_fields->physicalDown)
+                forwardInput(m_fields->physicalDown);
             return;
         }
 
-        if (m_fields->extraTapsLeft <= 0 && m_fields->stage == 0)
-            return;
-
-        m_fields->timer += dt;
-        if (m_fields->timer < kPulseInterval)
-            return;
-        m_fields->timer = 0.0f;
-
-        g_internalInput = true;
-        if (m_fields->stage == 0) {
-            // Release the current press before generating the next tap.
-            if (m_fields->buttonDown) {
-                PlayerObject::releaseButton(PlayerButton::Jump);
-                m_fields->buttonDown = false;
-            }
-            m_fields->stage = 1;
-        } else if (m_fields->stage == 1) {
-            PlayerObject::pushButton(PlayerButton::Jump);
-            m_fields->buttonDown = true;
-            --m_fields->extraTapsLeft;
-            m_fields->stage = m_fields->extraTapsLeft > 0 ? 0 : 2;
-        } else {
-            // Finish with the actual physical state, so a tap burst cannot
-            // leave the player permanently pressing or releasing the button.
-            if (m_fields->physicalHeld) {
-                if (!m_fields->buttonDown) {
-                    PlayerObject::pushButton(PlayerButton::Jump);
-                    m_fields->buttonDown = true;
-                }
-            } else if (m_fields->buttonDown) {
-                PlayerObject::releaseButton(PlayerButton::Jump);
-                m_fields->buttonDown = false;
-            }
-            m_fields->stage = 0;
+        while (!m_fields->pending.empty() &&
+               m_fields->pending.front().dueTime <= m_fields->clock) {
+            const bool down = m_fields->pending.front().down;
+            m_fields->pending.pop_front();
+            forwardInput(down);
         }
-        g_internalInput = false;
     }
 };
 
 $on_mod(Loaded) {
-    log::info("Spam Helper loaded: manual-input-triggered Wave tap boost");
+    log::info("Wave Spam Booster loaded: physical-input timing assist only");
 }
