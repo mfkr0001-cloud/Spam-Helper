@@ -1,36 +1,24 @@
-# Wave Spam Booster 1.0.0
+# Spam Helper 1.0.1 — replacement files
 
-Geode mod source for Geometry Dash **2.2091**, Geode SDK **v6.1.0**, Android **ARM64**.
+This patch changes the previous hold-to-auto-cycle behavior into a manually triggered Wave tap booster.
 
-## What it does
+- A burst starts only after a real Jump press made by the player while in Wave mode.
+- The multiplier controls average taps per real press (1x–5x, in 0.5x steps). Half-step values alternate between adjacent whole tap counts to preserve the requested average.
+- No physical press means no burst is started.
+- Disabling the setting or leaving Wave mode cancels pending extra taps.
+- GitHub Actions builds Linux, iOS, macOS, Windows, Android ARM32 and Android ARM64.
 
-While the player physically holds the Jump input in Wave form, the mod alternates generated press/release input transitions. It stops when the touch is released, the mod is disabled, or the player leaves Wave form. If a generated release was active when automation stops, the mod restores the held state.
+## Apply
 
-The multiplier is based on a fixed reference frequency:
+Extract this ZIP into the root of the existing `Spam-Helper` repository and allow the four paths to be replaced:
 
-| Setting | Complete cycles per second |
-|---:|---:|
-| 1.0x | 6 |
-| 1.5x | 9 |
-| 2.0x | 12 |
-| 2.5x | 15 |
-| 3.0x | 18 |
-| 3.5x | 21 |
-| 4.0x | 24 |
-| 4.5x | 27 |
-| 5.0x | 30 |
+- `src/main.cpp`
+- `mod.json`
+- `.github/workflows/build.yml`
+- `README.md`
 
-A complete cycle contains one press and one release. The default state is disabled.
+Then commit and push. The workflow uploads one artifact per target.
 
-## Settings
+## Compatibility note
 
-Open Geode's mod settings for **Wave Spam Booster**. Enable the mod and choose a multiplier from 1.0x to 5.0x in 0.5x steps.
-
-## Build
-
-The included GitHub Actions workflow builds Android ARM64 with Geode SDK v6.1.0 and NDK 29.0.14206865. Push the project to a GitHub repository, then run the **Build Wave Spam Booster** workflow. The `.geode` package is uploaded as the `WaveSpamBooster-android64` artifact.
-
-## Notes
-
-- This archive contains source code and build configuration, not a prebuilt `.geode` binary.
-- The source and metadata were statically checked in this workspace. A full compile against the Geode SDK/Android NDK and an in-game test were not available here, so a successful first build and bug-free gameplay cannot honestly be guaranteed until the GitHub Actions build and device test pass.
+The workflow target names follow the Geode build action's target naming. This patch has not been compiled against the remote Geode SDK in this environment; check all six Actions jobs before treating the packages as release-ready. The `gd` version declarations for desktop targets may need adjustment if your installed Geode SDK's supported platform metadata differs.

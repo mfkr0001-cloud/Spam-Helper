@@ -1,25 +1,29 @@
 {
     "geode": "6.1.0",
     "gd": {
-        "android": "2.2091"
+        "android": "2.2091",
+        "win": "2.2091",
+        "mac": "2.2091",
+        "ios": "2.2091",
+        "linux": "2.2091"
     },
     "id": "mfkr0001.wave-spam-booster",
-    "name": "Wave Spam Booster",
-    "version": "1.0.0",
+    "name": "Spam Helper",
+    "version": "1.0.1",
     "developer": "mfkr0001",
-    "description": "Accelerates press/release cycling while holding during Wave mode.",
+    "description": "Boosts manually triggered Wave taps. Each real press can trigger up to five total taps.",
     "settings": {
         "enabled": {
             "type": "bool",
-            "name": "Enable Wave Spam Booster",
-            "description": "Automatically cycles the Wave input while the touch is held.",
+            "name": "Enable Spam Helper",
+            "description": "Only boosts taps that you physically make in Wave mode.",
             "default": false
         },
         "multiplier": {
             "type": "float",
-            "name": "Spam multiplier",
-            "description": "1x = 6 complete cycles per second; 5x = 30 complete cycles per second.",
-            "default": 1.5,
+            "name": "Tap multiplier",
+            "description": "Average taps per real press: 1x to 5x. Half steps alternate between adjacent tap counts.",
+            "default": 2.0,
             "min": 1.0,
             "max": 5.0,
             "control": {
