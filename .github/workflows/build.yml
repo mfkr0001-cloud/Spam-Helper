@@ -1,4 +1,4 @@
-name: Build Wave Spam Booster
+name: Build Spam Helper (6 platforms)
 
 on:
   push:
@@ -6,11 +6,31 @@ on:
   workflow_dispatch:
 
 jobs:
-  android64:
-    name: Build Android ARM64 (GD 2.2091)
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Linux
+            label: Linux
+            runner: ubuntu-latest
+          - target: iOS
+            label: iOS
+            runner: macos-latest
+          - target: Mac
+            label: macOS
+            runner: macos-latest
+          - target: Windows
+            label: Windows
+            runner: windows-latest
+          - target: Android32
+            label: Android ARM32
+            runner: ubuntu-latest
+          - target: Android64
+            label: Android ARM64
+            runner: ubuntu-latest
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -21,14 +41,14 @@ jobs:
         with:
           sdk: given
           cli: latest
-          target: Android64
+          target: ${{ matrix.target }}
           android-ndk-version: 29.0.14206865
           path: ./
 
       - name: Upload .geode package
         uses: actions/upload-artifact@v4
         with:
-          name: WaveSpamBooster-android64
+          name: Spam-Helper-${{ matrix.target }}
           path: ${{ steps.geode-build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14
