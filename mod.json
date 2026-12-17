@@ -1,0 +1,34 @@
+{
+    "geode": "v6.1.0",
+    "gd": {
+        "android": "2.2091"
+    },
+    "id": "mfkr0001.wave-spam-booster",
+    "name": "Wave Spam Booster",
+    "version": "1.0.0",
+    "developer": "mfkr0001",
+    "description": "Accelerates press/release cycling while holding during Wave mode.",
+    "settings": {
+        "enabled": {
+            "type": "bool",
+            "name": "Enable Wave Spam Booster",
+            "description": "Automatically cycles the Wave input while the touch is held.",
+            "default": false
+        },
+        "multiplier": {
+            "type": "float",
+            "name": "Spam multiplier",
+            "description": "1x = 6 complete cycles per second; 5x = 30 complete cycles per second.",
+            "default": 1.5,
+            "min": 1.0,
+            "max": 5.0,
+            "control": {
+                "arrows": true,
+                "arrow-step": 0.5,
+                "slider": true,
+                "slider-step": 0.5,
+                "input": false
+            }
+        }
+    }
+}
